@@ -38,7 +38,7 @@ jobs:
               "client_info": {
                 "mobilesdk_app_id": "1:123456789000:android:1234567890abcdef",
                 "android_client_info": {
-                  "package_name": "com.example.apexmoto3d"
+                  "package_name": "com.aistudio.apexmoto.rvxkpq"
                 }
               },
               "oauth_client": [
