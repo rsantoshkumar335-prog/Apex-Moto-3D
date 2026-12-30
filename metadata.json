@@ -1,0 +1,6 @@
+{
+  "name": "Apex Moto 3D",
+  "description": "Realistic 3D bike racing game with OpenGL ES PBR shaders, 10 maps with 100 levels each, bike upgrades, dynamic SFX & BGM, and global multiplayer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

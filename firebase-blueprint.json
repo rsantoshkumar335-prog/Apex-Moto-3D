@@ -1,0 +1,143 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private player profile, wallet, unlocked bikes, and progression settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Public racer name (1-32 chars)." },
+        "coins": { "type": "integer", "description": "In-game race currency." },
+        "selectedBikeId": { "type": "string", "description": "Currently equipped bike ID." },
+        "unlockedBikeIds": { "type": "array", "description": "List of owned bike IDs (1-20)." },
+        "highestUnlockedMap": { "type": "integer", "description": "Highest unlocked map index (1-10)." },
+        "totalWins": { "type": "integer", "description": "Total race victories." },
+        "totalRaces": { "type": "integer", "description": "Total races completed." },
+        "bestTopSpeedKmh": { "type": "integer", "description": "Highest recorded top speed in km/h." },
+        "controlMode": { "type": "string", "enum": ["BUTTONS", "DRAG"] },
+        "graphicsQuality": { "type": "string", "enum": ["ULTRA", "HIGH", "BALANCED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set on create." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated on write." }
+      },
+      "required": ["userId", "displayName", "coins", "selectedBikeId", "unlockedBikeIds", "highestUnlockedMap", "totalWins", "totalRaces", "bestTopSpeedKmh", "controlMode", "graphicsQuality", "createdAt", "updatedAt"]
+    },
+    "BikeUpgrade": {
+      "title": "Bike Upgrade",
+      "description": "Per-bike upgrade levels and paint customization owned by a player.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bikeId": { "type": "string" },
+        "engineLevel": { "type": "integer" },
+        "tiresLevel": { "type": "integer" },
+        "aeroLevel": { "type": "integer" },
+        "nitroLevel": { "type": "integer" },
+        "brakesLevel": { "type": "integer" },
+        "paintIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bikeId", "engineLevel", "tiresLevel", "aeroLevel", "nitroLevel", "brakesLevel", "paintIndex", "createdAt", "updatedAt"]
+    },
+    "MapProgress": {
+      "title": "Map Progress",
+      "description": "Player progress across the 100 levels of a specific map.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mapIndex": { "type": "integer" },
+        "highestLevelCompleted": { "type": "integer" },
+        "starsTotal": { "type": "integer" },
+        "bestTimeMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mapIndex", "highestLevelCompleted", "starsTotal", "bestTimeMs", "createdAt", "updatedAt"]
+    },
+    "MultiplayerRoom": {
+      "title": "Multiplayer Room",
+      "description": "Global online multiplayer racing lobby shared by room code or open matchmaking.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "roomCode": { "type": "string" },
+        "mapIndex": { "type": "integer" },
+        "levelNumber": { "type": "integer" },
+        "status": { "type": "string", "enum": ["WAITING", "COUNTDOWN", "RACING", "FINISHED"] },
+        "participantUids": { "type": "array" },
+        "maxPlayers": { "type": "integer" },
+        "winnerUid": { "type": "string" },
+        "winnerName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostName", "roomCode", "mapIndex", "levelNumber", "status", "participantUids", "maxPlayers", "createdAt", "updatedAt"]
+    },
+    "RacerTelemetry": {
+      "title": "Racer Telemetry",
+      "description": "Real-time live race position and bike tilt state for one player inside a multiplayer room.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "bikeId": { "type": "string" },
+        "paintIndex": { "type": "integer" },
+        "trackProgress": { "type": "number" },
+        "lateralOffset": { "type": "number" },
+        "speedKmh": { "type": "number" },
+        "leanAngle": { "type": "number" },
+        "nitroActive": { "type": "boolean" },
+        "finished": { "type": "boolean" },
+        "finishTimeMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "bikeId", "paintIndex", "trackProgress", "lateralOffset", "speedKmh", "leanAngle", "nitroActive", "finished", "finishTimeMs", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "Leaderboard Entry",
+      "description": "Global best time and wins record for a map.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "mapIndex": { "type": "integer" },
+        "bikeId": { "type": "string" },
+        "bestTimeMs": { "type": "integer" },
+        "topSpeedKmh": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "publicEntry": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "mapIndex", "bikeId", "bestTimeMs", "topSpeedKmh", "wins", "publicEntry", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only player profile and garage wallet."
+    },
+    "/users/{userId}/bikes/{bikeId}": {
+      "schema": { "$ref": "#/entities/BikeUpgrade" },
+      "description": "Owner-only per-bike upgrade tiers and livery paint."
+    },
+    "/users/{userId}/mapProgress/{mapDocId}": {
+      "schema": { "$ref": "#/entities/MapProgress" },
+      "description": "Owner-only progression across the 100 levels of each of the 10 maps."
+    },
+    "/multiplayerRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/MultiplayerRoom" },
+      "description": "Global multiplayer rooms discoverable while waiting or joined by participant."
+    },
+    "/multiplayerRooms/{roomId}/racers/{racerUid}": {
+      "schema": { "$ref": "#/entities/RacerTelemetry" },
+      "description": "Live race telemetry owned by each participant in the room."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Global public leaderboard records keyed by {userId}_{mapIndex}."
+    }
+  }
+}

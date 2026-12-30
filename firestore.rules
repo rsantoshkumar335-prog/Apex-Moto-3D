@@ -1,0 +1,289 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isRoomMember(roomId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/multiplayerRooms/$(roomId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/multiplayerRooms/$(roomId)).data.participantUids;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32 &&
+        data.coins is int && data.coins >= 0 && data.coins <= 10000000 &&
+        data.selectedBikeId is string && data.selectedBikeId.size() >= 1 && data.selectedBikeId.size() <= 40 &&
+        data.unlockedBikeIds is list && data.unlockedBikeIds.size() >= 1 && data.unlockedBikeIds.size() <= 20 &&
+        data.unlockedBikeIds[0] is string &&
+        data.highestUnlockedMap is int && data.highestUnlockedMap >= 1 && data.highestUnlockedMap <= 10 &&
+        data.totalWins is int && data.totalWins >= 0 && data.totalWins <= 1000000 &&
+        data.totalRaces is int && data.totalRaces >= 0 && data.totalRaces <= 1000000 &&
+        data.bestTopSpeedKmh is int && data.bestTopSpeedKmh >= 0 && data.bestTopSpeedKmh <= 600 &&
+        data.controlMode in ['BUTTONS', 'DRAG'] &&
+        data.graphicsQuality in ['ULTRA', 'HIGH', 'BALANCED'] &&
+        data.createdAt is timestamp &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBikeUpgrade(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.bikeId is string && data.bikeId.size() >= 1 && data.bikeId.size() <= 40 &&
+        data.engineLevel is int && data.engineLevel >= 0 && data.engineLevel <= 5 &&
+        data.tiresLevel is int && data.tiresLevel >= 0 && data.tiresLevel <= 5 &&
+        data.aeroLevel is int && data.aeroLevel >= 0 && data.aeroLevel <= 5 &&
+        data.nitroLevel is int && data.nitroLevel >= 0 && data.nitroLevel <= 5 &&
+        data.brakesLevel is int && data.brakesLevel >= 0 && data.brakesLevel <= 5 &&
+        data.paintIndex is int && data.paintIndex >= 0 && data.paintIndex <= 7 &&
+        data.createdAt is timestamp &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMapProgress(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.mapIndex is int && data.mapIndex >= 0 && data.mapIndex <= 9 &&
+        data.highestLevelCompleted is int && data.highestLevelCompleted >= 0 && data.highestLevelCompleted <= 100 &&
+        data.starsTotal is int && data.starsTotal >= 0 && data.starsTotal <= 300 &&
+        data.bestTimeMs is int && data.bestTimeMs >= 0 && data.bestTimeMs <= 3600000 &&
+        data.createdAt is timestamp &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMultiplayerRoom(data, roomId) {
+      return data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 32 &&
+        data.roomCode is string && data.roomCode == roomId && data.roomCode.matches('^[A-Z0-9]{6}$') &&
+        data.mapIndex is int && data.mapIndex >= 0 && data.mapIndex <= 9 &&
+        data.levelNumber is int && data.levelNumber >= 1 && data.levelNumber <= 100 &&
+        data.status in ['WAITING', 'COUNTDOWN', 'RACING', 'FINISHED'] &&
+        data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 6 &&
+        data.participantUids[0] is string &&
+        data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 6 &&
+        data.participantUids.size() <= data.maxPlayers &&
+        (!('winnerUid' in data) || (data.winnerUid is string && data.winnerUid.size() <= 128)) &&
+        (!('winnerName' in data) || (data.winnerName is string && data.winnerName.size() <= 32)) &&
+        data.createdAt is timestamp &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRacerTelemetry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32 &&
+        data.bikeId is string && data.bikeId.size() >= 1 && data.bikeId.size() <= 40 &&
+        data.paintIndex is int && data.paintIndex >= 0 && data.paintIndex <= 7 &&
+        data.trackProgress is number && data.trackProgress >= 0 && data.trackProgress <= 100000 &&
+        data.lateralOffset is number && data.lateralOffset >= -15 && data.lateralOffset <= 15 &&
+        data.speedKmh is number && data.speedKmh >= 0 && data.speedKmh <= 600 &&
+        data.leanAngle is number && data.leanAngle >= -65 && data.leanAngle <= 65 &&
+        data.nitroActive is bool &&
+        data.finished is bool &&
+        data.finishTimeMs is int && data.finishTimeMs >= 0 && data.finishTimeMs <= 3600000 &&
+        data.createdAt is timestamp &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32 &&
+        data.mapIndex is int && data.mapIndex >= 0 && data.mapIndex <= 9 &&
+        data.bikeId is string && data.bikeId.size() >= 1 && data.bikeId.size() <= 40 &&
+        data.bestTimeMs is int && data.bestTimeMs >= 1000 && data.bestTimeMs <= 3600000 &&
+        data.topSpeedKmh is int && data.topSpeedKmh >= 0 && data.topSpeedKmh <= 600 &&
+        data.wins is int && data.wins >= 0 && data.wins <= 1000000 &&
+        data.publicEntry is bool && data.publicEntry == true &&
+        data.createdAt is timestamp &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // 1. User Profile (Owner-Only)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'coins', 'selectedBikeId', 'unlockedBikeIds', 'highestUnlockedMap', 'totalWins', 'totalRaces', 'bestTopSpeedKmh', 'controlMode', 'graphicsQuality', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'coins', 'selectedBikeId', 'unlockedBikeIds', 'highestUnlockedMap', 'totalWins', 'totalRaces', 'bestTopSpeedKmh', 'controlMode', 'graphicsQuality', 'createdAt', 'updatedAt']) &&
+        incoming().userId == request.auth.uid &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'coins', 'selectedBikeId', 'unlockedBikeIds', 'highestUnlockedMap', 'totalWins', 'totalRaces', 'bestTopSpeedKmh', 'controlMode', 'graphicsQuality', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Per-Bike Upgrades (Owner-Only)
+      match /bikes/{bikeId} {
+        allow get: if isOwner(userId) && isValidId(bikeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(bikeId) &&
+          incoming().keys().hasAll(['userId', 'bikeId', 'engineLevel', 'tiresLevel', 'aeroLevel', 'nitroLevel', 'brakesLevel', 'paintIndex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'bikeId', 'engineLevel', 'tiresLevel', 'aeroLevel', 'nitroLevel', 'brakesLevel', 'paintIndex', 'createdAt', 'updatedAt']) &&
+          incoming().userId == request.auth.uid &&
+          incoming().bikeId == bikeId &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidBikeUpgrade(incoming());
+
+        allow update: if isOwner(userId) && isValidId(bikeId) &&
+          isValidBikeUpgrade(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().bikeId == existing().bikeId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['engineLevel', 'tiresLevel', 'aeroLevel', 'nitroLevel', 'brakesLevel', 'paintIndex', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(bikeId);
+      }
+
+      // 3. Map Progression (Owner-Only)
+      match /mapProgress/{mapDocId} {
+        allow get: if isOwner(userId) && isValidId(mapDocId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(mapDocId) &&
+          incoming().keys().hasAll(['userId', 'mapIndex', 'highestLevelCompleted', 'starsTotal', 'bestTimeMs', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'mapIndex', 'highestLevelCompleted', 'starsTotal', 'bestTimeMs', 'createdAt', 'updatedAt']) &&
+          incoming().userId == request.auth.uid &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidMapProgress(incoming());
+
+        allow update: if isOwner(userId) && isValidId(mapDocId) &&
+          isValidMapProgress(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().mapIndex == existing().mapIndex &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['highestLevelCompleted', 'starsTotal', 'bestTimeMs', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(mapDocId);
+      }
+    }
+
+    // 4. Global Multiplayer Rooms
+    match /multiplayerRooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) && (
+        existing().status == 'WAITING' ||
+        request.auth.uid in existing().participantUids
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.status == 'WAITING' ||
+        request.auth.uid in resource.data.participantUids
+      );
+
+      allow create: if isSignedIn() && isValidId(roomId) &&
+        incoming().keys().hasAll(['hostId', 'hostName', 'roomCode', 'mapIndex', 'levelNumber', 'status', 'participantUids', 'maxPlayers', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['hostId', 'hostName', 'roomCode', 'mapIndex', 'levelNumber', 'status', 'participantUids', 'maxPlayers', 'createdAt', 'updatedAt']) &&
+        incoming().hostId == request.auth.uid &&
+        incoming().status == 'WAITING' &&
+        incoming().participantUids == [request.auth.uid] &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidMultiplayerRoom(incoming(), roomId);
+
+      allow update: if isSignedIn() && isValidId(roomId) &&
+        isValidMultiplayerRoom(incoming(), roomId) &&
+        incoming().hostId == existing().hostId &&
+        incoming().roomCode == existing().roomCode &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status != 'FINISHED' && (
+          // Action 1: Join a WAITING room (append self only)
+          (existing().status == 'WAITING' &&
+            !(request.auth.uid in existing().participantUids) &&
+            request.auth.uid in incoming().participantUids &&
+            incoming().participantUids.size() == existing().participantUids.size() + 1 &&
+            incoming().participantUids.hasAll(existing().participantUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'updatedAt'])) ||
+          // Action 2: Host starts/advances race state or picks map/level
+          (existing().hostId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'mapIndex', 'levelNumber', 'updatedAt'])) ||
+          // Action 3: Participant records winner / finishes race
+          (request.auth.uid in existing().participantUids &&
+            existing().status == 'RACING' &&
+            incoming().status == 'FINISHED' &&
+            incoming().winnerUid is string &&
+            incoming().winnerName is string &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'winnerUid', 'winnerName', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostId == request.auth.uid;
+
+      // 5. Racer Live Telemetry inside Room (read by room members, written only by self)
+      match /racers/{racerUid} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(racerUid) && isRoomMember(roomId);
+        allow list: if false; // Clients subscribe directly to each participantUid doc
+
+        allow create: if isSignedIn() && isValidId(roomId) && isValidId(racerUid) &&
+          request.auth.uid == racerUid &&
+          incoming().keys().hasAll(['userId', 'displayName', 'bikeId', 'paintIndex', 'trackProgress', 'lateralOffset', 'speedKmh', 'leanAngle', 'nitroActive', 'finished', 'finishTimeMs', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'displayName', 'bikeId', 'paintIndex', 'trackProgress', 'lateralOffset', 'speedKmh', 'leanAngle', 'nitroActive', 'finished', 'finishTimeMs', 'createdAt', 'updatedAt']) &&
+          incoming().userId == request.auth.uid &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidRacerTelemetry(incoming()) &&
+          isRoomMember(roomId);
+
+        allow update: if isSignedIn() && isValidId(roomId) && isValidId(racerUid) &&
+          request.auth.uid == racerUid &&
+          isValidRacerTelemetry(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bikeId', 'paintIndex', 'trackProgress', 'lateralOffset', 'speedKmh', 'leanAngle', 'nitroActive', 'finished', 'finishTimeMs', 'updatedAt']) &&
+          isRoomMember(roomId);
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(racerUid) && request.auth.uid == racerUid;
+      }
+    }
+
+    // 6. Global Public Leaderboard (keyed by {userId}_{mapIndex})
+    match /leaderboard/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow list: if isSignedIn() && resource.data.publicEntry == true;
+
+      allow create: if isSignedIn() && isValidId(entryId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'mapIndex', 'bikeId', 'bestTimeMs', 'topSpeedKmh', 'wins', 'publicEntry', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'mapIndex', 'bikeId', 'bestTimeMs', 'topSpeedKmh', 'wins', 'publicEntry', 'createdAt', 'updatedAt']) &&
+        incoming().userId == request.auth.uid &&
+        entryId == request.auth.uid + '_' + string(incoming().mapIndex) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidLeaderboardEntry(incoming());
+
+      allow update: if isSignedIn() && isValidId(entryId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().mapIndex == existing().mapIndex &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bikeId', 'bestTimeMs', 'topSpeedKmh', 'wins', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(entryId) && existing().userId == request.auth.uid;
+    }
+  }
+}
