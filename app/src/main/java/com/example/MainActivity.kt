@@ -23,6 +23,8 @@ import com.example.audio.SoundEngine
 import com.example.data.GameRepository
 import com.example.data.signOutUser
 import com.example.game.GameCatalog
+import com.example.game.UpgradeState
+import com.example.ui.ActiveRaceConfig
 import com.example.ui.AuthScreen
 import com.example.ui.GameViewModel
 import com.example.ui.HomeHubScreen
@@ -61,15 +63,45 @@ class MainActivity : ComponentActivity() {
 private fun ApexMotoApp(soundEngine: SoundEngine) {
     val auth = Firebase.auth
     var currentUser by remember { mutableStateOf(auth.currentUser) }
+    var offlineRaceConfig by remember { mutableStateOf<ActiveRaceConfig?>(null) }
     DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { a -> currentUser = a.currentUser }
+        val listener = FirebaseAuth.AuthStateListener { a ->
+            currentUser = a.currentUser
+            if (a.currentUser != null) offlineRaceConfig = null
+        }
         auth.addAuthStateListener(listener)
         onDispose { auth.removeAuthStateListener(listener) }
     }
 
     val user = currentUser
+    val offlineCfg = offlineRaceConfig
     if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = auth.currentUser })
+        if (offlineCfg != null) {
+            // Pure local offline practice race (zero Firestore, zero ViewModel)
+            RaceScreen(
+                config = offlineCfg,
+                bikeSpec = GameCatalog.bikes.first(),
+                upgrades = UpgradeState(),
+                playerName = "GUEST RIDER",
+                controlMode = "BUTTONS",
+                graphicsQuality = "ULTRA",
+                peerTelemetry = emptyMap(),
+                soundEngine = soundEngine,
+                onPublishTelemetry = { _, _, _, _, _, _, _ -> },
+                onFinishRecorded = { _, _, _, _, _ -> },
+                onNextLevel = { nextMap, nextLvl ->
+                    offlineRaceConfig = ActiveRaceConfig(mapIndex = nextMap, levelNumber = nextLvl, isMultiplayer = false)
+                },
+                onExit = { offlineRaceConfig = null }
+            )
+        } else {
+            AuthScreen(
+                onAuthSuccess = { currentUser = auth.currentUser },
+                onPlayOffline = {
+                    offlineRaceConfig = ActiveRaceConfig(mapIndex = 0, levelNumber = 1, isMultiplayer = false)
+                }
+            )
+        }
     } else {
         key(user.uid) {
             AuthenticatedGameRoot(

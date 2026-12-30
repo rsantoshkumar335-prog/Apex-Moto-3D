@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ElectricBolt
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.TwoWheeler
@@ -31,6 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,10 +48,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,6 +62,7 @@ import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.attemptAutoSignIn
+import com.example.data.getAppSigningSha1
 import com.example.data.onGoogleSignInClicked
 import com.example.ui.theme.ApexOrange
 import com.example.ui.theme.CarbonBorder
@@ -69,13 +75,18 @@ import com.example.ui.theme.TextSecondary
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: () -> Unit,
+    onPlayOffline: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
+    val appSha1 = remember { getAppSigningSha1(context) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showShaHint by remember { mutableStateOf(false) }
+    var copiedSha by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
@@ -178,26 +189,58 @@ fun AuthScreen(
                     FeaturePill(Icons.Filled.Public, "Global Multiplayer")
                 }
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(18.dp))
 
                 AnimatedVisibility(visible = errorMessage != null) {
-                    Text(
-                        text = errorMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFFF6B81),
-                        textAlign = TextAlign.Center,
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 12.dp)
-                            .background(CarbonSurface.copy(alpha = 0.85f), RoundedCornerShape(10.dp))
-                            .border(1.dp, Color(0xFFFF3355).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                            .padding(10.dp)
-                    )
+                            .background(CarbonSurface.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                            .border(1.dp, Color(0xFFFF3355).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFFFF8A9B),
+                            textAlign = TextAlign.Center
+                        )
+                        if (showShaHint && appSha1 != null) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "APK SHA-1: $appSha1",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = IceCyan,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(appSha1))
+                                    copiedSha = true
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.height(48.dp)
+                            ) {
+                                Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp), tint = IceCyan)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (copiedSha) "SHA-1 COPIED" else "COPY SHA-1 FOR FIREBASE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = IceCyan
+                                )
+                            }
+                        }
+                    }
                 }
 
                 Button(
                     onClick = {
                         errorMessage = null
+                        showShaHint = false
+                        copiedSha = false
                         isLoading = true
                         onGoogleSignInClicked(
                             context = context,
@@ -209,10 +252,17 @@ fun AuthScreen(
                             onAuthError = { msg ->
                                 isLoading = false
                                 errorMessage = msg
+                                showShaHint = true
                             },
                             scope = scope,
-                            onAuthCancelled = {
+                            onAuthCancelled = { detail ->
                                 isLoading = false
+                                showShaHint = true
+                                errorMessage = if (detail.isNullOrBlank()) {
+                                    "Google Sign-In did not complete. If you built this APK outside AI Studio (e.g. GitHub), add this APK's SHA-1 to Firebase & replace google-services.json."
+                                } else {
+                                    "Google Sign-In stopped ($detail). Check that this APK's SHA-1 is registered in Firebase."
+                                }
                             }
                         )
                     },
@@ -250,8 +300,27 @@ fun AuthScreen(
                 }
 
                 Spacer(Modifier.height(10.dp))
+
+                OutlinedButton(
+                    onClick = onPlayOffline,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("play_offline_button")
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = IceCyan, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "PLAY OFFLINE PRACTICE",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = IceCyan
+                    )
+                }
+
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Sync garage upgrades, 1,000-level progress & global multiplayer races",
+                    text = "Sign in with Google for cloud save, upgrades & global multiplayer",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                     textAlign = TextAlign.Center
