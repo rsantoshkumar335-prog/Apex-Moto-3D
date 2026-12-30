@@ -22,6 +22,53 @@ jobs:
       with:
         gradle-version: '9.3.1'
 
+    - name: Create Missing Keystore and Firebase Config
+      run: |
+        keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+        if [ ! -f app/google-services.json ]; then
+          cat << 'EOF' > app/google-services.json
+        {
+          "project_info": {
+            "project_number": "123456789000",
+            "project_id": "apex-moto-3d",
+            "storage_bucket": "https://appspot.com"
+          },
+          "client": [
+            {
+              "client_info": {
+                "mobilesdk_app_id": "1:123456789000:android:1234567890abcdef",
+                "android_client_info": {
+                  "package_name": "com.example.apexmoto3d"
+                }
+              },
+              "oauth_client": [
+                {
+                  "client_id": "https://googleusercontent.com",
+                  "client_type": 3
+                }
+              ],
+              "api_key": [
+                {
+                  "current_key": "AIzaSyDummyKeyForBuildOnly"
+                }
+              ],
+              "services": {
+                "appinvite_service": {
+                  "other_platform_oauth_client": [
+                    {
+                      "client_id": "https://googleusercontent.com",
+                      "client_type": 3
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "configuration_version": "1"
+        }
+        EOF
+        fi
+
     - name: Build Debug APK
       run: gradle assembleDebug
 
